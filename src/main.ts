@@ -365,7 +365,7 @@ async function register(): Promise<void> {
     await loadVolume(nvResliced, new File([blob], 'reg.nii'))
     if (isCleanedUp) return
     reslicedReady = true
-    setStatus(`Registered (${Math.round(performance.now() - t0)} ms) — moving resliced into template space`)
+    setStatus(`Registered (${Math.round(performance.now() - t0)} ms, ${self.crossOriginIsolated ? 'multithreaded' : 'single-threaded'}) — moving resliced into template space`)
   } catch (err) {
     // A failed/OOM run can corrupt the worker heap + MEMFS; recreate it so the next
     // registration starts clean. Rethrow so enqueue() still reports "Failed: …".

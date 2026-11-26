@@ -70,6 +70,8 @@ Registration runs [`@niivue/niimath`](https://www.npmjs.com/package/@niivue/niim
 
 > EdgeReg previously vendored the niimath WASM under `src/niimath/` because `-allineate` predated any published release; `1.3.3` ships it (plus 4D support and a hardened worker lifecycle), so the app now just depends on the package — nothing niimath is bundled in the repo. To pin/refresh, bump the `@niivue/niimath` version in `package.json`.
 
+**Threads:** niimath loads its multithreaded WASM only on a cross-origin-isolated page (about 4× faster `-allineate`: 0.49 s vs 2.05 s on an M4 Pro). Vite sends COOP/COEP in `server`/`preview`. GitHub Pages cannot, so `public/coi-sw.js` adds them, and the inline script in `index.html` registers it and reloads once (a `sessionStorage` flag prevents a loop). Do not load cross-origin resources without CORS or CORP: `require-corp` blocks them. The status line reports `multithreaded` or `single-threaded`.
+
 **Vite:** `@niivue/niimath` is in `optimizeDeps.exclude` ([vite.config.ts](vite.config.ts)) — like `@niivue/dcm2niix`, it builds its WASM worker via `new Worker(new URL('./worker.js', import.meta.url))`, which Vite's esbuild dep-prebundler can't resolve under `.vite/deps`; excluding it keeps the worker + `.wasm` as hashed assets in dev and build. Don't remove that entry.
 
 **Package API (used in [src/main.ts](src/main.ts)):**
