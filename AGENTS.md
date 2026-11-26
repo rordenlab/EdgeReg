@@ -66,7 +66,7 @@ Each panel's dropdown is populated from `MOVING_PRESETS` / `STATIONARY_PRESETS`,
 
 ## niimath (BSD-2, the npm package)
 
-Registration runs [`@niivue/niimath`](https://www.npmjs.com/package/@niivue/niimath) (`^1.3.3`), a **BSD-2-only** build (no GPL/SPM code), so the whole app is BSD-2. `main.ts` imports `{ Niimath } from '@niivue/niimath'`. EdgeReg uses the `-allineate` and optional `-robustfov` operations. A 4D moving image registers its **first volume** automatically (an implicit `-crop 0 1`, with a warning).
+Registration runs [`@niivue/niimath`](https://www.npmjs.com/package/@niivue/niimath) (`^1.4.20261126`), a **BSD-2-only** build (no GPL/SPM code), so the whole app is BSD-2. `main.ts` imports `{ Niimath } from '@niivue/niimath'`. EdgeReg uses the `-allineate` and optional `-robustfov` operations. A 4D moving image registers its **first volume** automatically (an implicit `-crop 0 1`, with a warning).
 
 > EdgeReg previously vendored the niimath WASM under `src/niimath/` because `-allineate` predated any published release; `1.3.3` ships it (plus 4D support and a hardened worker lifecycle), so the app now just depends on the package — nothing niimath is bundled in the repo. To pin/refresh, bump the `@niivue/niimath` version in `package.json`.
 
