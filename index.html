@@ -7,7 +7,15 @@
   <!-- empty favicon: suppress the browser's default /favicon.ico request (404) -->
   <link rel="icon" href="data:," />
   <title>EdgeReg — browser MRI registration</title>
-  <script type="module" crossorigin src="/assets/index-BR4Ix_fQ.js"></script>
+  <script>
+    // Install coi-sw.js and reload once so niimath can use threads. The sessionStorage flag
+    // stops a reload loop in a browser that ignores the headers.
+    if (!self.crossOriginIsolated && navigator.serviceWorker && !sessionStorage.coiReload) {
+      navigator.serviceWorker.register('/coi-sw.js')
+      navigator.serviceWorker.ready.then(() => { sessionStorage.coiReload = 1; location.reload() })
+    }
+  </script>
+  <script type="module" crossorigin src="/assets/index-Ds9qNEZw.js"></script>
   <link rel="stylesheet" crossorigin href="/assets/index-OhWUi9h3.css">
 </head>
 
