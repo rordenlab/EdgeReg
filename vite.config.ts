@@ -25,12 +25,8 @@ export default defineConfig({
   // WASM worker in these packages — it can't resolve the worker module under
   // .vite/deps. Exclude them so the worker stays a standalone module whose runtime
   // URL resolves. (Production `vite build` uses Rollup and handles it either way;
-  // this is dev-mode only.) niimath is vendored as local source (src/niimath/), not a
-  // dep, so it isn't prebundled and needs no exclusion — only @niivue/dcm2niix does.
+  // this is dev-mode only.)
   optimizeDeps: {
-    // Both packages construct a WASM Web Worker via `new Worker(new URL('./worker.js',
-    // import.meta.url))`; Vite's esbuild dep-prebundler can't resolve that under .vite/deps,
-    // so exclude them and let the worker + .wasm stay hashed assets (dev + build).
     exclude: ['@niivue/dcm2niix', '@niivue/niimath'],
   },
 })

@@ -17,12 +17,11 @@
  */
 
 import NiiVueGPU, {
-  type ImageFromUrlOptions,
   MULTIPLANAR_TYPE,
   SHOW_RENDER,
   SLICE_TYPE,
 } from '@niivue/niivue'
-import { runDcm2niix, traverseDataTransferItems } from './dcm2niix/index'
+import { filesFromDataTransfer, runDcm2niix } from '@niivue/dcm2niix'
 import { Niimath } from '@niivue/niimath'
 
 const BASE = import.meta.env.BASE_URL
@@ -34,8 +33,7 @@ type Preset = { value: string; label: string; url: string; name: string }
 // Remote demo images (niivue-demo-images, CORS-enabled via raw.githubusercontent).
 // The label hides the internal `register/` folder + the .nii.gz extension; `name`
 // keeps the basename (with extension) for niimath's MEMFS + the panel title. Several
-// of these are 4D (pcasl, fmri, fmri_pitch, dwi) — the vendored niimath registers
-// their first volume automatically (see src/niimath/README.md).
+// of these are 4D (pcasl, fmri, fmri_pitch, dwi) — niimath registers their first volume.
 const DEMO_BASE = 'https://raw.githubusercontent.com/niivue/niivue-demo-images/main/'
 function demo(path: string): Preset {
   const name = path.split('/').pop()!
@@ -90,13 +88,12 @@ const dicomPick = $<HTMLSelectElement>('dicomPick')
 
 // --- NiiVue setup ---
 // One NiiVue instance per panel. The constructor is GPU-free; attachTo() acquires
-// the WebGPU device and throws on a browser without it — so construct here but
-// defer attach to init(), AFTER the navigator.gpu guard, or a no-WebGPU browser
-// gets an unhandled top-level rejection instead of a friendly message.
+// the device — so construct here but defer attach to init(), AFTER the navigator.gpu
+// guard, or a no-WebGPU browser falls back to WebGL2 instead of showing the message.
 type Nv = InstanceType<typeof NiiVueGPU>
 type ExtCtx = ReturnType<Nv['createExtensionContext']>
 function makeNv(): Nv {
-  return new NiiVueGPU({ isDragDropEnabled: false, backgroundColor: [0, 0, 0, 1] })
+  return new NiiVueGPU({ backend: 'webgpu', isDragDropEnabled: false, backgroundColor: [0, 0, 0, 1] })
 }
 const nvMoving = makeNv()
 const nvStationary = makeNv()
@@ -237,8 +234,7 @@ function spin(on: boolean): void {
 }
 
 // --- Serial task queue (loads / drops / registration must not overlap) ---
-// Required because the niimath wrapper reassigns its worker's single onmessage
-// handler per run(), so two overlapping runs cross-wire each other's results.
+// niimath rejects overlapping run()s, and loads must not interleave with registration.
 let pending: Promise<unknown> = Promise.resolve()
 let inFlightCount = 0
 function isBusy(): boolean {
@@ -294,9 +290,8 @@ async function fetchFile(url: string, name: string): Promise<File> {
 // --- Load a slot's image + re-register ---
 type Slot = 'moving' | 'stationary'
 
-// Confine the awkward `as ImageFromUrlOptions` cast (a File is a valid `url`) to one spot.
 const loadVolume = (nv: Nv, f: File) =>
-  nv.loadVolumes([{ url: f, name: f.name } as ImageFromUrlOptions])
+  nv.loadVolumes([{ url: f, name: f.name }])
 
 async function clearResliced(): Promise<void> {
   reslicedReady = false
@@ -323,11 +318,13 @@ async function loadSlot(slot: Slot, file: File): Promise<void> {
   try {
     await loadVolume(nv, file)
   } catch (err) {
-    // The load failed → the panel is blank/partial. Drop this slot's pristine source so a
+    // NiiVue keeps the old volume when a load fails; blank the panel so the old scan is
+    // not shown under the new filename. Drop this slot's pristine source so a
     // later re-register (e.g. a Robust FOV toggle) can't target a stale source that diverges
     // from the now-blank display. register() then early-returns until a good image reloads.
     if (slot === 'moving') movingFile = null
     else stationaryFile = null
+    await nv.removeAllVolumes()
     throw err
   }
   if (isCleanedUp) return
@@ -394,6 +391,9 @@ async function runSave(): Promise<void> {
 // Each multi-series conversion is bound to the slot it was dropped on.
 let dcmConverted: File[] = []
 let dcmSlot: Slot = 'moving'
+// Covers worker start-up AND conversion: long enough for a large study, but a stalled
+// WASM download cannot block the queue forever.
+const DCM_TIMEOUT_MS = 600_000
 const DIRECT_VOLUME_RE = /\.(nii|nii\.gz|mgh|mgz|nrrd|mha|mhd|nhdr|head|v)$/i
 
 function clearDcmSelection(slot?: Slot): void {
@@ -425,7 +425,7 @@ async function handleDrop(slot: Slot, filesPromise: Promise<File[]>): Promise<vo
     }
     setStatus(`Converting ${files.length} file(s) with dcm2niix…`)
     const t0 = performance.now()
-    const niftiFiles = await runDcm2niix(files)
+    const niftiFiles = await runDcm2niix(files, { timeoutMs: DCM_TIMEOUT_MS })
     if (isCleanedUp) return
     const ms = Math.round(performance.now() - t0)
     if (niftiFiles.length === 0) {
@@ -545,7 +545,7 @@ function wirePanelDrop(slot: Slot): void {
     const items = e.dataTransfer?.items
     if (!items || items.length === 0) return
     // A DataTransferItemList is only valid during this event; start traversal now.
-    const filesPromise = traverseDataTransferItems(items)
+    const filesPromise = filesFromDataTransfer(items)
     filesPromise.catch(() => {})
     enqueue(() => handleDrop(slot, filesPromise))
   }, ac)

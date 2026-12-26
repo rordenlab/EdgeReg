@@ -45,7 +45,7 @@ The Template dropdown offers three bundled templates: `MNI152_T1_1mm.nii.gz` (de
 
 ## License
 
-**BSD-2-Clause.** Registration uses [@niivue/niimath](https://www.npmjs.com/package/@niivue/niimath), which is BSD-2-only; NiiVue and dcm2niix are likewise permissively licensed, so the whole app is BSD-2-Clause.
+**BSD-2-Clause.** Registration uses [@niivue/niimath](https://www.npmjs.com/package/@niivue/niimath), which is BSD-2-Clause and Apache-2.0 (N4); NiiVue and dcm2niix are likewise permissively licensed. EdgeReg's own code is BSD-2-Clause. The build writes the `@niivue` packages' license notices to `THIRD_PARTY_LICENSES.txt`.
 
 The MNI152_T1_ext template is the [Asymmetric ICBM 152 extended nonlinear atlas](https://nist.mni.mcgill.ca/icbm-152-extended-nonlinear-atlases-2020/)
 

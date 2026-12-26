@@ -213,6 +213,18 @@ try {
   if (consoleErrors.length) await fail('console.error output:\n  ' + consoleErrors.join('\n  '), page)
   console.log('✓ no console.error output')
 
+  // 5b. NiiVue keeps the old volume when a load fails, so the app must blank the panel or the
+  // old scan shows under the new name. Runs after the console gate: this failure logs an error.
+  await page.route('**/MNI152_T1_ext.nii.gz', (r) => r.fulfill({ body: 'not a NIfTI' }))
+  await page.selectOption('#stationarySelect', 'mni_ext')
+  await waitStatus(page, 'Failed', 15000)
+    .catch(() => fail('a corrupt template did not report a failure', page))
+  await page.click('#infoStationary')
+  if (!(await page.textContent('#infoText')).includes('(no image loaded)')) {
+    await fail('a failed template load left the previous image displayed', page)
+  }
+  console.log('✓ a failed load blanks its panel')
+
   // 6. The friendly unsupported-WebGPU path must stay inert: after init returns,
   // queue cleanup must not re-enable controls that would call unattached viewers.
   const noGpuPage = await browser.newPage()
